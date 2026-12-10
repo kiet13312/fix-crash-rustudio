@@ -138,18 +138,24 @@ jobs:
         run: |
           APK=$(find target/android -maxdepth 1 -type f -name "rustudio-*-${{ matrix.abi }}.apk" -print -quit)
           test -n "$APK"
-          unzip -l "$APK" | grep -q 'classes.dex'
+          # Avoid unzip|grep -q with pipefail: grep can close the pipe early
+          # and make unzip exit with SIGPIPE even when the APK is valid.
+          unzip -Z1 "$APK" > apk-files.txt
+          grep -qx 'classes.dex' apk-files.txt
           AAPT="$ANDROID_SDK_ROOT/build-tools/35.0.0/aapt"
           "$AAPT" dump badging "$APK" > badging.txt
-          # aapt reports optional GLES declarations differently across build-tools
-          # versions; validate the APK package and native ABI payload instead.
           grep -q "^package: name=" badging.txt
           grep -q "^sdkVersion:" badging.txt
-          cat badging.txt
-          if [[ "${{ matrix.abi }}" == "armeabi-v7a" ]]; then
-            unzip -l "$APK" | grep -q 'lib/armeabi-v7a/librustudio_android.so'
+          if [[ "${{ matrix.locale }}" == "vi" ]]; then
+            grep -q "^package: name='io.github.rippelz.rustudio.vi'" badging.txt
           else
-            unzip -l "$APK" | grep -q 'lib/arm64-v8a/librustudio_android.so'
+            # English flavor keeps the official package identity unchanged.
+            grep -q "^package: name='io.github.rippelz.rustudio'" badging.txt
+          fi
+          if [[ "${{ matrix.abi }}" == "armeabi-v7a" ]]; then
+            grep -qx 'lib/armeabi-v7a/librustudio_android.so' apk-files.txt
+          else
+            grep -qx 'lib/arm64-v8a/librustudio_android.so' apk-files.txt
           fi
 
       - name: Upload APK artifact
