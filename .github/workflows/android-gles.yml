@@ -86,6 +86,11 @@ jobs:
           RUSTUDIO_LOCALE: ${{ matrix.locale }}
         run: python3 ../patches/localize.py
 
+      - name: Tune 32-bit ARM for weak phones
+        if: matrix.abi == 'armeabi-v7a'
+        working-directory: upstream
+        run: python3 ../patches/arm32-performance.py
+
       - name: Install Rust target
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -115,6 +120,8 @@ jobs:
         working-directory: upstream
         env:
           RUSTUDIO_LOCALE: ${{ matrix.locale }}
+          CARGO_PROFILE_RELEASE_LTO: ${{ matrix.abi == 'armeabi-v7a' && 'thin' || '' }}
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: ${{ matrix.abi == 'armeabi-v7a' && '1' || '' }}
         shell: bash
         run: |
           chmod +x tools/android/build-apk.sh
