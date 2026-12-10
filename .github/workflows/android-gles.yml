@@ -56,7 +56,7 @@ jobs:
 
       - name: Install Android NDK 27 and SDK 35
         run: |
-          SDK="$\{ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
           yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$SDK/cmdline-tools/latest/bin/sdkmanager" \
             "platforms;android-35" \
