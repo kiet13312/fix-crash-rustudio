@@ -28,15 +28,46 @@ jobs:
           ref: main
           path: upstream
 
-      - name: Apply Android GLES compatibility patch
+      - name: Apply Android GLES and Luau integer compatibility patches
         working-directory: upstream
         shell: bash
         run: |
-          FILE=crates/rustudio-player/src/offscreen.rs
-          test -f "$FILE"
-          test "$(grep -Fc 'Backends::VULKAN;' "$FILE")" -eq 1
-          sed -i 's/Backends::VULKAN;/Backends::GL;/' "$FILE"
-          grep -Fq 'Backends::GL;' "$FILE"
+          python3 - <<'PY'
+          from pathlib import Path
+
+          def replace_once(path_text, old, new):
+              path = Path(path_text)
+              source = path.read_text()
+              count = source.count(old)
+              if count != 1:
+                  raise SystemExit(f"{path_text}: expected one match for patch, found {count}")
+              path.write_text(source.replace(old, new, 1))
+
+          replace_once(
+              "crates/rustudio-player/src/offscreen.rs",
+              "setup.instance_descriptor.backends = egui_wgpu::wgpu::Backends::VULKAN;",
+              "setup.instance_descriptor.backends = egui_wgpu::wgpu::Backends::GL;",
+          )
+
+          replace_once(
+              "crates/rustudio-engine/src/stubs.rs",
+              'Value::Integer(n) => *n >= 0 && *n <= u32::MAX as i64 && LEnumItem::from_value("StepFrequency", *n as u32).is_some(),',
+              'Value::Integer(n) => u32::try_from(*n).is_ok_and(|n| LEnumItem::from_value("StepFrequency", n).is_some()),',
+          )
+
+          replace_once(
+              "crates/rustudio-engine/src/stubs.rs",
+              '*n >= 0 && *n <= u32::MAX as i64 && LEnumItem::from_value(en, *n as u32).is_some()',
+              'u32::try_from(*n).is_ok_and(|n| LEnumItem::from_value(en, n).is_some())',
+          )
+
+          replace_once(
+              "crates/rustudio-engine/src/remote_xfer.rs",
+              "Value::Integer(i) => Ok(format_i64_bytes(*i)),",
+              "Value::Integer(i) => Ok(format_i64_bytes(i64::from(*i))),",
+          )
+          print("Applied GLES and integer-width compatibility patches.")
+          PY
 
       - name: Install Rust target
         uses: dtolnay/rust-toolchain@stable
