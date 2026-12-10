@@ -157,6 +157,15 @@ jobs:
           else
             grep -qx 'lib/arm64-v8a/librustudio_android.so' apk-files.txt
           fi
+          if [[ "${{ matrix.locale }}" == "vi" ]]; then
+            unzip -p "$APK" "lib/${{ matrix.abi }}/librustudio_android.so" > native-library.so
+            for expected in "Khám phá" "Tùy chỉnh nút điều khiển di chuyển" "Lịch sử lệnh"; do
+              if ! grep -aFq "$expected" native-library.so; then
+                echo "Missing Vietnamese in-app string: $expected"
+                exit 1
+              fi
+            done
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
