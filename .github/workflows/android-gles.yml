@@ -80,10 +80,11 @@ jobs:
           print("Applied Android GPU fallback and integer-width compatibility patches.")
           PY
 
-      - name: Apply language flavor
+      - name: Apply Vietnamese language flavor
+        if: matrix.locale == 'vi'
         working-directory: upstream
         env:
-          RUSTUDIO_LOCALE: ${{ matrix.locale }}
+          RUSTUDIO_LOCALE: vi
         run: python3 ../patches/localize.py
 
       - name: Tune 32-bit ARM for weak phones
