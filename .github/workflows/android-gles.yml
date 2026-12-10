@@ -28,7 +28,7 @@ jobs:
           ref: main
           path: upstream
 
-      - name: Apply Android GLES and Luau integer compatibility patches
+      - name: Apply Android GPU fallback and Luau integer compatibility patches
         working-directory: upstream
         shell: bash
         run: |
@@ -43,10 +43,20 @@ jobs:
                   raise SystemExit(f"{path_text}: expected one match for patch, found {count}")
               path.write_text(source.replace(old, new, 1))
 
+          # Keep upstream's Vulkan-first Android initialization. Rustudio's
+          # winit path already falls back to GL when Vulkan cannot initialize.
+          # Forcing GL here broke devices whose drivers work better with Vulkan.
+          offscreen = Path("crates/rustudio-player/src/offscreen.rs").read_text()
+          if "setup.instance_descriptor.backends = egui_wgpu::wgpu::Backends::VULKAN;" not in offscreen:
+              raise SystemExit("Android Vulkan-first initialization changed upstream; review GPU fallback before building")
+
+          # Do not let Play Store/device package filtering reject Vulkan-capable
+          # phones merely because they lack the GLES 3 feature. GL remains a
+          # runtime fallback and may still require GLES 3 on those devices.
           replace_once(
-              "crates/rustudio-player/src/offscreen.rs",
-              "setup.instance_descriptor.backends = egui_wgpu::wgpu::Backends::VULKAN;",
-              "setup.instance_descriptor.backends = egui_wgpu::wgpu::Backends::GL;",
+              "tools/android/AndroidManifest.xml",
+              '<uses-feature android:glEsVersion="0x00030000" android:required="true" />',
+              '<uses-feature android:glEsVersion="0x00030000" android:required="false" />',
           )
 
           replace_once(
@@ -66,7 +76,7 @@ jobs:
               "Value::Integer(i) => Ok(format_i64_bytes(*i)),",
               "Value::Integer(i) => Ok(format_i64_bytes(i64::from(*i))),",
           )
-          print("Applied GLES and integer-width compatibility patches.")
+          print("Applied Android GPU fallback and integer-width compatibility patches.")
           PY
 
       - name: Install Rust target
@@ -112,6 +122,12 @@ jobs:
           APK=$(find target/android -maxdepth 1 -type f -name "rustudio-*-${{ matrix.abi }}.apk" -print -quit)
           test -n "$APK"
           unzip -l "$APK" | grep -q 'classes.dex'
+          AAPT="$ANDROID_SDK_ROOT/build-tools/35.0.0/aapt"
+          "$AAPT" dump badging "$APK" > badging.txt
+          grep -q "uses-gl-es: '0x00030000'" badging.txt
+          if grep -q "uses-feature-not-required: android.hardware.opengles.aep" badging.txt; then
+            echo "Unexpected optional feature marker; inspect manifest output."
+          fi
           if [[ "${{ matrix.abi }}" == "armeabi-v7a" ]]; then
             unzip -l "$APK" | grep -q 'lib/armeabi-v7a/librustudio_android.so'
           else
