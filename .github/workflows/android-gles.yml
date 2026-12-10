@@ -120,12 +120,12 @@ jobs:
         working-directory: upstream
         env:
           RUSTUDIO_LOCALE: ${{ matrix.locale }}
-          CARGO_PROFILE_RELEASE_LTO: ${{ matrix.abi == 'armeabi-v7a' && 'thin' || '' }}
-          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: ${{ matrix.abi == 'armeabi-v7a' && '1' || '' }}
         shell: bash
         run: |
           chmod +x tools/android/build-apk.sh
           if [[ "${{ matrix.abi }}" == "armeabi-v7a" ]]; then
+            export CARGO_PROFILE_RELEASE_LTO=thin
+            export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
             tools/android/build-apk.sh --arm32
           else
             tools/android/build-apk.sh --arm64
