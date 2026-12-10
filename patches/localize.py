@@ -463,6 +463,7 @@ keys = [
     "Play Client", "Plugin", "None", "Transform", "Select", "Move", "Scale", "Rotate", "Lock",
     "AI", "Perf", "Pad",
 ]
+keys = list(dict.fromkeys(keys + list(T.keys())))
 arms = "\n".join(f"        {rust_string(k)} => {rust_string(T[k])}," for k in keys)
 locale_source = f'''//! Vietnamese UI strings for the Android Vietnamese flavor.
 pub fn tr(source: &'static str) -> &'static str {{
@@ -520,6 +521,29 @@ for source in ["None","Transform","Select","Move","Scale","Rotate","Lock","Viewp
                "AI Assistant","Controller Emulator","MicroProfiler","Script","Play Client","Plugin"]:
     s = s.replace(f'=> "{source}",', f'=> crate::locale::tr("{source}"),')
 p.write_text(s, encoding="utf-8")
+
+# Translate enum labels used by the ribbon, settings and built-in panels.
+# These files expose their visible text through label()/title() match arms.
+label_files = [
+    "src/studio_ui.rs",
+    "src/start_page/templates.rs",
+    "src/toolbox/categories.rs",
+    "src/file_sync/settings.rs",
+    "src/device_sim/controller.rs",
+    "src/anim_editor/state.rs",
+    "src/mcp/ui.rs",
+    "src/shortcuts.rs",
+]
+for filename in label_files:
+    path = Path(filename)
+    if not path.exists():
+        continue
+    source = path.read_text(encoding="utf-8")
+    original = source
+    for key in T:
+        source = source.replace(f'=> "{key}",', f'=> crate::locale::tr("{key}"),')
+    if source != original:
+        path.write_text(source, encoding="utf-8")
 
 # Change Android identity only for Vietnamese builds.
 manifest = Path("tools/android/AndroidManifest.xml")
