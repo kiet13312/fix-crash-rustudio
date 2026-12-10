@@ -330,6 +330,57 @@ T = {
     "Alt text (accessibility description)": "Văn bản thay thế (mô tả trợ năng)",
     "Enter secret value": "Nhập giá trị bí mật",
     "Experience Settings": "Cài đặt trải nghiệm",
+    "Import 3D…": "Nhập mô hình 3D…",
+    "Import Roblox Model…": "Nhập mô hình Roblox…",
+    "Custom tabs: not in rustudio yet": "Tab tùy chỉnh: Rustudio chưa hỗ trợ",
+    "Where new Client views open by default": "Vị trí mặc định để mở cửa sổ máy khách mới",
+    "Pause: not in rustudio yet": "Tạm dừng: Rustudio chưa hỗ trợ",
+    "Focus Server view & inspect Server DataModel": "Tập trung vào chế độ xem máy chủ và kiểm tra DataModel của máy chủ",
+    "Start new sessions and newly added Clients in Full Quality": "Khởi chạy phiên mới và máy khách vừa thêm ở chất lượng tối đa",
+    "Device Simulator": "Trình giả lập thiết bị",
+    "Toggle Touch / Mobile Studio UI": "Bật/tắt giao diện cảm ứng / Studio di động",
+    "Notifications: not in rustudio yet": "Thông báo: Rustudio chưa hỗ trợ",
+    "Share: not in rustudio yet": "Chia sẻ: Rustudio chưa hỗ trợ",
+    "Dragger settings: movement mode, collisions, joins and snapping": "Cài đặt công cụ kéo: chế độ di chuyển, va chạm, liên kết và căn chỉnh",
+    "Physical drags and handle moves / scales stop where parts would overlap": "Kéo và thay đổi kích thước sẽ dừng trước khi các khối chồng lấn",
+    "Dropped parts are welded to the parts they touch": "Các khối được thả sẽ hàn vào khối mà chúng tiếp xúc",
+    "Drop onto the bounding box of the part under the mouse instead of its shape": "Thả vào hộp bao của khối bên dưới con trỏ thay vì bề mặt hình dạng",
+    "Snap the dragged selection's edges and centre to the target's (Shift+C)": "Căn cạnh và tâm vùng chọn đang kéo theo mục tiêu (Shift+C)",
+    "Align Move, Scale, and Rotate gizmo handles to the selection's local axes": "Căn tay nắm di chuyển, tỷ lệ và xoay theo trục cục bộ của vùng chọn",
+    "Place Move arrows outside the selection's bounding box instead of at its center": "Đặt mũi tên di chuyển bên ngoài hộp bao của vùng chọn thay vì ở giữa",
+    "Show live distance, angle, and GUI size/position readouts while dragging gizmos": "Hiển thị trực tiếp khoảng cách, góc và kích thước/vị trí GUI khi kéo tay nắm",
+    "Snap moves to the grid": "Căn di chuyển theo lưới",
+    "Snap rotation": "Căn góc xoay",
+    "Test Here": "Kiểm thử tại đây",
+    "Run": "Chạy",
+    "Server & Clients": "Máy chủ và máy khách",
+    "Show diff first": "Xem khác biệt trước",
+    "Files win": "Ưu tiên tệp",
+    "Place wins": "Ưu tiên địa điểm",
+    "Blank": "Trống",
+    "Gameplay": "Lối chơi",
+    "Obby": "Vượt chướng ngại vật",
+    "Racing": "Đua xe",
+    "Roleplay": "Nhập vai",
+    "Tycoon": "Mô phỏng kinh doanh",
+    "Dark": "Tối",
+    "Light": "Sáng",
+    "Modern": "Hiện đại",
+    "Classic": "Cổ điển",
+    "Timeline": "Dòng thời gian",
+    "Table": "Bảng",
+    "Counters": "Bộ đếm",
+    "GPU": "GPU",
+    "Permissions": "Quyền",
+    "Connect": "Kết nối",
+    "Activity": "Hoạt động",
+    "Global": "Toàn cục",
+    "Workspace": "Không gian làm việc",
+    "Block Rig": "Bộ khung khối",
+    "Preset": "Thiết lập sẵn",
+    "Read the place": "Đọc địa điểm",
+    "Edit the place": "Chỉnh sửa địa điểm",
+    "Show diff first": "Xem khác biệt trước",
     "IK Mode:": "Chế độ IK:",
     "Search:": "Tìm kiếm:",
     "Platform": "Nền tảng",
@@ -417,6 +468,96 @@ if "pub mod locale;" not in lib_text:
     if lib_text.count(anchor) != 1:
         raise SystemExit("Could not safely register the Vietnamese locale module.")
     lib.write_text(lib_text.replace(anchor, anchor + "pub mod locale;\n", 1))
+
+def translate_label_methods(source: str) -> tuple[str, int]:
+    """Translate static enum labels returned by label()/title() helpers."""
+    count = 0
+    head_rx = re.compile(
+        r'(?m)^(?P<line>[ 	]*)(?:(?:pub(?:\([^)]*\))?)\s+)?(?:const\s+)?fn\s+'
+        r'(?:label|title|display_name|description|hint|tooltip|summary)\s*'
+        r'\([^)]*\)\s*->\s*&\x27static str\s*\{'
+    )
+    out = source
+    offset = 0
+    for match in list(head_rx.finditer(source)):
+        indent = len(match.group("line"))
+        tail = source[match.end():]
+        close_rx = re.compile(r'(?m)^[ \t]{' + str(indent) + r'}\}[ \t]*# mobile controls, ribbon, start page, dialogs, settings, editor panels,
+# script tools, output, terrain and built-in editor panels.
+roots = [Path("src")]
+profiler_ui = Path("crates/rustudio-profiler-ui/src")
+if profiler_ui.exists():
+    roots.append(profiler_ui)
+
+changed_files = 0
+translated_total = 0
+for root in roots:
+    for path in sorted(root.rglob("*.rs")):
+        if "selftest" in path.parts:
+            continue
+        original = path.read_text(encoding="utf-8")
+        updated = original
+        enum_count = 0
+        if path not in (Path("src/mobile_ui.rs"), Path("src/app.rs")):
+            updated, enum_count = translate_label_methods(updated)
+        updated, widget_count = translate_widget_literals(updated)
+        count = enum_count + widget_count
+        if updated != original:
+            path.write_text(updated, encoding="utf-8")
+            changed_files += 1
+            translated_total += count
+
+# Keep the small enum-label translation hooks used by the drawer and dock.
+p = Path("src/mobile_ui.rs")
+s = p.read_text(encoding="utf-8")
+for source in ["Explorer","Props","Output","Toolbox","Terrain","Scripts","Anim","Plugins","Assets","AI","Rigs","Perf","Pad",
+               "Properties","Output & Command Bar","Terrain Editor","Script Editor","Animation Editor","Asset Manager",
+               "AI Assistant","Rig Builder","MicroProfiler","Controller Emulator"]:
+    s = s.replace(f'=> "{source}",', f'=> crate::locale::tr("{source}"),')
+p.write_text(s, encoding="utf-8")
+
+p = Path("src/app.rs")
+s = p.read_text(encoding="utf-8")
+for source in ["None","Transform","Select","Move","Scale","Rotate","Lock","Viewport","Explorer","Properties","Output",
+               "Drafts","Bytecode","Avatar Settings","Terrain Editor","Toolbox","Asset Manager","File Sync",
+               "AI Assistant","Controller Emulator","MicroProfiler","Script","Play Client","Plugin"]:
+    s = s.replace(f'=> "{source}",', f'=> crate::locale::tr("{source}"),')
+p.write_text(s, encoding="utf-8")
+
+# Change Android identity only for Vietnamese builds.
+manifest = Path("tools/android/AndroidManifest.xml")
+m = manifest.read_text(encoding="utf-8")
+if 'package="io.github.rippelz.rustudio"' not in m:
+    raise SystemExit("Android package declaration changed; review flavor identity patch")
+if __import__("os").environ.get("RUSTUDIO_LOCALE") == "vi":
+    m = m.replace('package="io.github.rippelz.rustudio"', 'package="io.github.rippelz.rustudio.vi"', 1)
+    m = m.replace('android:label="Rustudio"', 'android:label="Rustudio Việt hóa"')
+manifest.write_text(m, encoding="utf-8")
+
+if translated_total < 80:
+    raise SystemExit(f"Localization coverage check failed: only {translated_total} UI strings translated.")
+print(f"Vietnamese UI patch: translated {translated_total} visible strings in {changed_files} Rust source files.")
+print("English builds skip this patch and retain the official upstream UI.")
+)
+        close = close_rx.search(tail)
+        if close is None:
+            continue
+        body_start = match.end()
+        body_end = body_start + close.start()
+        body = out[body_start + offset:body_end + offset]
+        arm_rx = re.compile(r'(?P<prefix>=>\s*)(?P<literal>"(?:\\.|[^"\\])*")(?P<suffix>\s*,)')
+        def arm_replace(m: re.Match) -> str:
+            nonlocal count
+            value = decode_literal(m.group("literal"))
+            translated = T.get(value)
+            if translated is None or translated == value:
+                return m.group(0)
+            count += 1
+            return m.group("prefix") + "crate::locale::tr(" + m.group("literal") + ")" + m.group("suffix")
+        new_body = arm_rx.sub(arm_replace, body)
+        out = out[:body_start + offset] + new_body + out[body_end + offset:]
+        offset += len(new_body) - len(body)
+    return out, count
 
 # Apply text replacements across the actual app UI source tree. This includes
 # mobile controls, ribbon, start page, dialogs, settings, editor panels,
