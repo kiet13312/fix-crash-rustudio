@@ -484,6 +484,26 @@ if "pub mod locale;" not in lib_text:
         raise SystemExit("Could not safely register the Vietnamese locale module.")
     lib.write_text(lib_text.replace(anchor, anchor + "pub mod locale;\n", 1))
 
+# ShortcutScope::label is const upstream, but translated labels need a
+# runtime lookup. Make this presentation-only accessor non-const before the
+# generic source replacement runs; callers use it at runtime.
+shortcuts_path = Path("src/shortcuts.rs")
+shortcuts_source = shortcuts_path.read_text(encoding="utf-8")
+const_signature = "pub const fn label(self) -> &'static str {"
+runtime_signature = "pub fn label(self) -> &'static str {"
+if shortcuts_source.count(const_signature) == 1:
+    shortcuts_path.write_text(
+        shortcuts_source.replace(const_signature, runtime_signature, 1),
+        encoding="utf-8",
+    )
+elif shortcuts_source.count(runtime_signature) == 1:
+    pass
+else:
+    raise SystemExit(
+        "src/shortcuts.rs: expected exactly one ShortcutScope::label signature; "
+        "upstream changed, so review this patch before building."
+    )
+
 # Apply text replacements across the actual app UI source tree. This includes
 # mobile controls, ribbon, start page, dialogs, settings, editor panels,
 # script tools, output, terrain and built-in editor panels.
