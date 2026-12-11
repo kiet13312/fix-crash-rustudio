@@ -21,7 +21,7 @@ new = """            #[cfg(target_os = "android")]
                 // Avoid Vulkan loader/driver initialization during app launch;
                 // this keeps startup consistent across 32-bit and 64-bit builds.
                 // GLES 3 is declared as an Android feature in the manifest.
-                setup.instance_descriptor.backends = egui_wgpu::Backends::GL;
+                setup.instance_descriptor.backends = egui_wgpu::wgpu::Backends::GL;
             }"""
 
 if source.count(old) == 1:
