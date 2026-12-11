@@ -5,21 +5,6 @@ source = path.read_text(encoding="utf-8")
 
 old = """    @Override
     protected void onCreate(Bundle savedInstanceState) {
-        extractBundledResources();
-        handleIncomingIntent(getIntent());
-        super.onCreate(savedInstanceState);
-        try {
-            configureWindow();
-        } catch (Throwable t) {
-            Log.w(TAG, "configureWindow failed", t);
-        }
-        installImeBridgeView();
-        installCaptureView();
-        installWindowMetricsObserver();
-    }"""
-
-new = """    @Override
-    protected void onCreate(Bundle savedInstanceState) {
         // NativeActivity and Activity must initialize their base Context/window
         // before this subclass touches files, assets, intents or native bridges.
         super.onCreate(savedInstanceState);
@@ -50,15 +35,45 @@ new = """    @Override
         }
     }"""
 
+new = """    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        // NativeActivity starts android_main from super.onCreate(). Extract the
+        // bundled resources first so the Rust startup thread never races this copy.
+        try {
+            extractBundledResources();
+        } catch (Throwable t) {
+            Log.e(TAG, "Bundled resource extraction failed", t);
+        }
+        try {
+            handleIncomingIntent(getIntent());
+        } catch (Throwable t) {
+            Log.e(TAG, "Incoming intent handling failed", t);
+        }
+
+        // This call starts the native activity/runtime; keep it after resource staging.
+        super.onCreate(savedInstanceState);
+
+        try {
+            configureWindow();
+        } catch (Throwable t) {
+            Log.w(TAG, "configureWindow failed", t);
+        }
+        try {
+            installImeBridgeView();
+            installCaptureView();
+            installWindowMetricsObserver();
+        } catch (Throwable t) {
+            Log.e(TAG, "Optional Android input bridge setup failed", t);
+        }
+    }"""
+
 if source.count(old) == 1:
     source = source.replace(old, new, 1)
 elif source.count(new) == 1:
-    print("Android onCreate lifecycle fix already applied.")
+    print("Correct NativeActivity resource-before-native startup order already applied.")
 else:
-    raise SystemExit("RustudioActivity.onCreate no longer matches expected upstream source; refusing unsafe patch.")
+    raise SystemExit("RustudioActivity.onCreate no longer matches expected startup patch; refusing unsafe patch.")
 
-# Resource extraction is best-effort; report failures rather than crashing from
-# a RuntimeException/SecurityException outside the IOException path.
 old_catch = """        } catch (IOException e) {
             Log.e(TAG, "Failed extracting bundled resources", e);
         }
@@ -79,4 +94,4 @@ else:
     raise SystemExit("Resource extraction catch block changed upstream; refusing unsafe patch.")
 
 path.write_text(source, encoding="utf-8")
-print("Applied Android NativeActivity lifecycle/startup safety patch.")
+print("Applied NativeActivity startup ordering and extraction error logging patch.")
