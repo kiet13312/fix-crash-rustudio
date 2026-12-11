@@ -1,13 +1,25 @@
-# Rustudio Android GLES test build
+# Rustudio Android — landscape language builds
 
-This repository is a small build wrapper for testing an Android startup-crash workaround. It checks out the official source from https://github.com/rustudio-org/rustudio during the GitHub Actions run, changes the Android wgpu default backend from Vulkan to GLES, then builds ARM64 and ARM32 APKs.
+This repository builds four Android APK variants from the official Rustudio source:
 
-The upstream source is not duplicated here. The source remains maintained by the Rustudio project; this repository only contains the build workflow and the experimental patch instructions.
+| Language | 64-bit ARM | 32-bit ARM |
+|---|---|---|
+| Vietnamese | `rustudio-vietnamese-arm64-v8a` artifact | `rustudio-vietnamese-armeabi-v7a` artifact |
+| English | `rustudio-english-arm64-v8a` artifact | `rustudio-english-armeabi-v7a` artifact |
 
-## Get the APKs
+## What each build changes
 
-Open **Actions**, select **Android GLES test APKs**, and open the latest successful run. Download the `rustudio-android-arm64-v8a` artifact for most modern Android phones, or `rustudio-android-armeabi-v7a` for 32-bit ARM devices.
+- **Landscape-only Android activity:** the manifest and Java activity both reject portrait orientation requests, so the editor stays horizontal after launch and during activity callbacks.
+- **Vietnamese flavor:** applies the Vietnamese UI patch and uses the separate package ID `io.github.rippelz.rustudio.vi`, so it can be installed alongside the English package.
+- **English flavor:** skips the localization patch and keeps the upstream English interface and package ID `io.github.rippelz.rustudio`.
+- **32-bit ARM flavor:** also applies the conservative automatic graphics-quality cap for older 32-bit ARM phones.
 
-## Important
+Both language flavors are built for both ARM ABIs in the same GitHub Actions matrix. A green build verifies compilation, package identity, architecture contents, and the landscape patch; it does not by itself prove that the app launches successfully on every Android device.
 
-The GLES change is an experimental diagnostic workaround, not a confirmed fix. A successful build does not prove the app will stop crashing on every device. The workflow applies the patch to the current upstream `main` branch, so it may need adjustment if upstream changes the relevant Rust file.
+## Download
+
+Open **Actions**, select **Rustudio Android (Landscape / Vietnamese + English)**, and open the latest successful run. Download the artifact matching your language and device architecture.
+
+## GPU compatibility note
+
+The workflow retains upstream's Vulkan-first Android initialization and its existing GL fallback. It does not force GLES globally, because forcing one backend can make startup worse on devices whose drivers behave better with the other backend. The workflow's compatibility patches are guarded so an upstream source change stops the build rather than silently applying an incomplete patch.
