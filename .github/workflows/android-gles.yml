@@ -1,4 +1,4 @@
-name: Android GLES test APKs
+name: Rustudio Android (Landscape / Vietnamese + English)
 
 on:
   push:
@@ -104,6 +104,10 @@ jobs:
           print("Applied Android GPU fallback and integer-width compatibility patches.")
           PY
 
+      - name: Lock Android activity to landscape
+        working-directory: upstream
+        run: python3 ../patches/landscape.py
+
       - name: Apply Vietnamese language flavor
         if: matrix.locale == 'vi'
         working-directory: upstream
@@ -155,6 +159,13 @@ jobs:
           else
             tools/android/build-apk.sh --arm64
           fi
+
+      - name: Verify permanent landscape mode
+        working-directory: upstream
+        shell: bash
+        run: |
+          grep -Fq 'android:screenOrientation="landscape"' tools/android/AndroidManifest.xml
+          grep -Fq 'ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE' tools/android/java/io/github/rippelz/rustudio/RustudioActivity.java
 
       - name: Verify APK
         working-directory: upstream
