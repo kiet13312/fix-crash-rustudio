@@ -118,6 +118,10 @@ jobs:
         working-directory: upstream
         run: python3 ../patches/android-startup.py
 
+      - name: Use GLES backend for Android startup compatibility
+        working-directory: upstream
+        run: python3 ../patches/android-gles-startup.py
+
       - name: Lock Android activity to landscape
         working-directory: upstream
         run: python3 ../patches/landscape.py
