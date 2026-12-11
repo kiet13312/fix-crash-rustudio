@@ -114,7 +114,7 @@ jobs:
           print("Applied Android GPU fallback and integer-width compatibility patches.")
           PY
 
-      - name: Fix Android NativeActivity startup lifecycle
+      - name: Verify NativeActivity resource staging order
         working-directory: upstream
         run: python3 ../patches/android-startup.py
 
