@@ -77,6 +77,30 @@ jobs:
               "Value::Integer(i) => Ok(format_i64_bytes(*i)),",
               "Value::Integer(i) => Ok(format_i64_bytes(i64::from(*i))),",
           )
+
+          replace_once(
+              "crates/rustudio-engine/src/runtime_ext.rs",
+              "Ok(Some(Value::Integer(id as i64)))",
+              "Ok(Some(Value::Integer(id)))",
+          )
+
+          replace_once(
+              "crates/rustudio-engine/src/editable_mesh.rs",
+              "Value::Integer(n) => Ok(*n),",
+              "Value::Integer(n) => Ok(i64::from(*n)),",
+          )
+
+          replace_once(
+              "crates/rustudio-engine/src/editable_mesh.rs",
+              "Value::Integer(n) => *n,",
+              "Value::Integer(n) => i64::from(*n),",
+          )
+
+          replace_once(
+              "crates/rustudio-engine/src/runtime.rs",
+              "Value::Integer(n) => *n == cur,",
+              "Value::Integer(n) => i64::from(*n) == cur,",
+          )
           print("Applied Android GPU fallback and integer-width compatibility patches.")
           PY
 
