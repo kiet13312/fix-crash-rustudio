@@ -114,6 +114,10 @@ jobs:
           print("Applied Android GPU fallback and integer-width compatibility patches.")
           PY
 
+      - name: Fix Android NativeActivity startup lifecycle
+        working-directory: upstream
+        run: python3 ../patches/android-startup.py
+
       - name: Lock Android activity to landscape
         working-directory: upstream
         run: python3 ../patches/landscape.py
