@@ -1,4 +1,4 @@
-name: Rustudio Android (Landscape / Vietnamese + English)
+name: Rustudio Android (Crash-aware GPU fallback / Landscape / Vietnamese + English)
 
 on:
   push:
@@ -26,101 +26,59 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: rustudio-org/rustudio
-          ref: main
+          ref: 4bdf6d21be877aee411adc5fcb5c9e8f5bab42a5
           path: upstream
 
-      - name: Apply Android GPU fallback and Luau integer compatibility patches
+      - name: Keep upstream Android GPU recovery and verify 32-bit fixes
         working-directory: upstream
         shell: bash
         run: |
           python3 - <<'PY'
           from pathlib import Path
 
-          def replace_once(path_text, old, new):
-              path = Path(path_text)
-              source = path.read_text()
-              count = source.count(old)
-              if count != 1:
-                  raise SystemExit(f"{path_text}: expected one match for patch, found {count}")
-              path.write_text(source.replace(old, new, 1))
+          # The supplied ZIP is pinned to an upstream commit that already
+          # contains the ARM32/ARM64 integer-width conversions. Do not reapply
+          # the old textual patches: several of those lines have since changed.
+          compatibility_checks = {
+              "crates/rustudio-engine/src/stubs.rs": "i64::from(*n) <= u32::MAX as i64",
+              "crates/rustudio-engine/src/remote_xfer.rs": "format_i64_bytes(i64::from(*i))",
+              "crates/rustudio-engine/src/runtime_ext.rs": "id as mlua::Integer",
+              "crates/rustudio-engine/src/domains/data_store.rs": "Variant::Int64(i64::from(n))",
+              "crates/rustudio-engine/src/editable_mesh.rs": "i64::from(*n)",
+              "crates/rustudio-engine/src/runtime.rs": "i64::from(*n) == cur",
+          }
+          for filename, snippet in compatibility_checks.items():
+              source = Path(filename).read_text(encoding="utf-8")
+              if snippet not in source:
+                  raise SystemExit(
+                      f"{filename}: expected upstream integer-width fix was not found; review before building"
+                  )
 
-          # Keep upstream's Vulkan-first Android initialization. Rustudio's
-          # winit path already falls back to GL when Vulkan cannot initialize.
-          # Forcing GL here broke devices whose drivers work better with Vulkan.
-          offscreen = Path("crates/rustudio-player/src/offscreen.rs").read_text()
+          # Keep Vulkan as the default. native_loop.rs records an interrupted
+          # graphics startup and selects GLES on the next launch when needed.
+          offscreen = Path("crates/rustudio-player/src/offscreen.rs").read_text(encoding="utf-8")
           if "setup.instance_descriptor.backends = egui_wgpu::wgpu::Backends::VULKAN;" not in offscreen:
-              raise SystemExit("Android Vulkan-first initialization changed upstream; review GPU fallback before building")
+              raise SystemExit("Android Vulkan-first initialization changed upstream; review GPU recovery before building")
 
-          # Do not let Play Store/device package filtering reject Vulkan-capable
-          # phones merely because they lack the GLES 3 feature. GL remains a
-          # runtime fallback and may still require GLES 3 on those devices.
-          replace_once(
-              "tools/android/AndroidManifest.xml",
-              '<uses-feature android:glEsVersion="0x00030000" android:required="true" />',
-              '<uses-feature android:glEsVersion="0x00030000" android:required="false" />',
-          )
-
-          replace_once(
-              "crates/rustudio-engine/src/stubs.rs",
-              'Value::Integer(n) => *n >= 0 && *n <= u32::MAX as i64 && LEnumItem::from_value("StepFrequency", *n as u32).is_some(),',
-              'Value::Integer(n) => u32::try_from(*n).is_ok_and(|n| LEnumItem::from_value("StepFrequency", n).is_some()),',
-          )
-
-          replace_once(
-              "crates/rustudio-engine/src/stubs.rs",
-              '*n >= 0 && *n <= u32::MAX as i64 && LEnumItem::from_value(en, *n as u32).is_some()',
-              'u32::try_from(*n).is_ok_and(|n| LEnumItem::from_value(en, n).is_some())',
-          )
-
-          replace_once(
-              "crates/rustudio-engine/src/remote_xfer.rs",
-              "Value::Integer(i) => Ok(format_i64_bytes(*i)),",
-              "Value::Integer(i) => Ok(format_i64_bytes(i64::from(*i))),",
-          )
-
-          replace_once(
-              "crates/rustudio-engine/src/runtime_ext.rs",
-              "Ok(Some(Value::Integer(id as i64)))",
-              "Ok(Some(Value::Integer(id.into())))",
-          )
-
-          # mlua exposes Value::Integer as i32 on 32-bit targets and i64 on
-          # 64-bit targets. rbx_types::Variant::Int64 always requires i64.
-          # i64::from works for both source widths and avoids an ARM32-only
-          # E0308 type mismatch without narrowing the 64-bit build.
-          replace_once(
-              "crates/rustudio-engine/src/domains/data_store.rs",
-              "(Ty::Int64, Value::Integer(n)) => Variant::Int64(n),",
-              "(Ty::Int64, Value::Integer(n)) => Variant::Int64(i64::from(n)),",
-          )
-
-          replace_once(
-              "crates/rustudio-engine/src/editable_mesh.rs",
-              "Value::Integer(n) => Ok(*n),",
-              "Value::Integer(n) => Ok(i64::from(*n)),",
-          )
-
-          replace_once(
-              "crates/rustudio-engine/src/editable_mesh.rs",
-              "Value::Integer(n) => *n,",
-              "Value::Integer(n) => i64::from(*n),",
-          )
-
-          replace_once(
-              "crates/rustudio-engine/src/runtime.rs",
-              "Value::Integer(n) => *n == cur,",
-              "Value::Integer(n) => i64::from(*n) == cur,",
-          )
-          print("Applied Android GPU fallback and integer-width compatibility patches.")
+          manifest_path = Path("tools/android/AndroidManifest.xml")
+          manifest = manifest_path.read_text(encoding="utf-8")
+          required = '<uses-feature android:glEsVersion="0x00030000" android:required="true" />'
+          optional = '<uses-feature android:glEsVersion="0x00030000" android:required="false" />'
+          if manifest.count(required) == 1:
+              manifest = manifest.replace(required, optional, 1)
+          elif manifest.count(optional) == 1:
+              pass
+          else:
+              raise SystemExit("AndroidManifest.xml: GLES 3 feature declaration changed; refusing an unsafe edit")
+          manifest_path.write_text(manifest, encoding="utf-8")
+          print("Kept Vulkan-first startup, verified ARM integer fixes, and made GLES an optional compatibility fallback.")
           PY
-
-      - name: Verify NativeActivity resource staging order
+      - name: Verify NativeActivity startup and crash-aware GPU fallback
         working-directory: upstream
-        run: python3 ../patches/android-startup.py
-
-      - name: Use GLES backend for Android startup compatibility
-        working-directory: upstream
-        run: python3 ../patches/android-gles-startup.py
+        shell: bash
+        run: |
+          python3 ../patches/android-startup.py
+          python3 ../patches/android-gpu-fallback.py
 
       - name: Lock Android activity to landscape
         working-directory: upstream
