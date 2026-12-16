@@ -73,6 +73,24 @@ jobs:
           manifest_path.write_text(manifest, encoding="utf-8")
           print("Kept Vulkan-first startup, verified ARM integer fixes, and made GLES an optional compatibility fallback.")
           PY
+      - name: Fix mlua integer width for 32-bit ARM
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("crates/rustudio-engine/src/domains/services.rs")
+          source = path.read_text(encoding="utf-8")
+          old = "let id_v = Value::Integer(id as i64);"
+          new = "let id_v = Value::Integer(id as mlua::Integer);"
+          count = source.count(old)
+          if count != 1:
+              raise SystemExit(f"services.rs: expected exactly one 32-bit integer-width mismatch, found {count}")
+          path.write_text(source.replace(old, new, 1), encoding="utf-8")
+          print("Fixed mlua::Value::Integer cast to use target-specific mlua::Integer.")
+          PY
+
       - name: Verify NativeActivity startup and crash-aware GPU fallback
         working-directory: upstream
         shell: bash
