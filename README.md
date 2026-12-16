@@ -1,8 +1,8 @@
 # Rustudio Android — crash-aware landscape language builds
 
-This repository builds four Android APK variants from the official Rustudio source snapshot supplied on 13 December 2026.
+This repository builds four Android APK variants from the official Rustudio source ZIP supplied on 16 December 2026.
 
-**Pinned source:** [rustudio-org/rustudio commit 4bdf6d21be877aee411adc5fcb5c9e8f5bab42a5](https://github.com/rustudio-org/rustudio/commit/4bdf6d21be877aee411adc5fcb5c9e8f5bab42a5)
+**Pinned upstream source:** [rustudio-org/rustudio commit 1326e44fde39cf1831b1efedb4c7c0f27acf7b9a](https://github.com/rustudio-org/rustudio/commit/1326e44fde39cf1831b1efedb4c7c0f27acf7b9a)
 
 | Language | 64-bit ARM | 32-bit ARM |
 |---|---|---|
@@ -11,28 +11,29 @@ This repository builds four Android APK variants from the official Rustudio sour
 
 ## Android graphics startup and crash recovery
 
-The build deliberately does **not** force every phone to use OpenGL ES. GPU drivers differ, and a backend that works on one phone can crash on another.
+The build does not force every phone to use one GPU backend. Rustudio uses its Android graphics preference and crash-recovery state:
 
-- Rustudio starts with Vulkan on Android.
-- It records whether the app reached its first rendered frame. When a Vulkan startup or a resumed surface is interrupted before that frame, the next launch switches to OpenGL ES.
-- After GLES reaches a frame, Rustudio keeps using GLES. If that GLES startup is interrupted later, the next launch retries Vulkan.
-- GLES 3 is marked optional in the manifest, so Vulkan-capable devices are not excluded just because Android does not advertise GLES 3 as a required feature.
+- Vulkan is the normal automatic starting backend.
+- If a graphics startup or resumed surface is interrupted before the first rendered frame, the next launch switches to the alternate backend.
+- Once the fallback reaches its first frame, Rustudio keeps using it. If it later fails too, the preferred backend is retried.
+- Rustudio's upstream Android GPU checks bypass known legacy Adreno 3xx–5xx and Mali r20p0-or-earlier Vulkan drivers in favor of GLES, while excluding Mesa/Turnip/Freedreno drivers from that blocklist.
+- The workflow marks GLES 3 as optional in the Android manifest so a device that can use Vulkan is not rejected by package filtering solely because it does not advertise GLES 3.
 
-This restores the recovery logic already present in the supplied upstream source. Forcing GLES in the build wrapper bypassed that logic and could make a device with a problematic GLES driver crash on every launch.
+This keeps the fallback behavior already implemented in the supplied upstream source instead of forcing GLES globally.
 
-## What each build changes
+## Build variants
 
-- **Landscape-only Android activity:** the manifest and Java activity both reject portrait orientation requests, so the editor stays horizontal after launch and during activity callbacks.
-- **Vietnamese flavor:** applies the Vietnamese UI patch and uses the separate package ID `io.github.rippelz.rustudio.vi`, so it can be installed alongside the English package.
-- **English flavor:** skips the localization patch and keeps the upstream English package ID `io.github.rippelz.rustudio`.
-- **32-bit ARM flavor:** applies the conservative automatic graphics-quality cap for older 32-bit ARM phones.
+- **Landscape-only:** the Android manifest and activity both lock the editor to landscape.
+- **Vietnamese:** applies the UI localization patch and uses package ID `io.github.rippelz.rustudio.vi`.
+- **English:** retains the official English interface and package ID `io.github.rippelz.rustudio`.
+- **32-bit ARM:** verifies upstream's built-in safeguards. A 32-bit process or an Android device with 4 GiB RAM or less / OS low-memory status receives automatic graphics quality level 10 instead of level 15. The Vulkan pipeline cache is also skipped on 32-bit Android processes.
 
 ## Build verification
 
-The workflow checks out the exact pinned source commit, verifies the NativeActivity resource-staging order and GPU recovery code, applies the Android compatibility and language patches, then builds and inspects all four APK variants.
+The workflow pins the exact source commit, verifies the NativeActivity resource-staging order, checks the adaptive GPU recovery and driver safety code, applies landscape and language variants, then builds and inspects all four APKs.
 
-A successful CI build confirms compilation, package identity, ABI contents, and APK structure. It cannot guarantee that every proprietary phone GPU driver is free of runtime bugs; the adaptive Vulkan/GLES startup is intended to recover from the interrupted-startup case handled by the upstream code.
+A green CI build confirms compilation, package identity, ABI contents, and APK structure. It cannot guarantee that every proprietary device driver is free of runtime faults; the adaptive startup and driver checks are intended to recover from known startup failures.
 
 ## Download
 
-Open **Actions**, select **Rustudio Android (Crash-aware GPU fallback / Landscape / Vietnamese + English)**, and open the latest successful run. Download the artifact matching the phone's CPU architecture and language.
+Open **Actions**, select **Rustudio Android (Crash-aware GPU fallback / Landscape / Vietnamese + English)**, then open the latest successful run. Download the artifact matching the device architecture and language.
