@@ -13,13 +13,13 @@ This repository builds four Android APK variants from the official Rustudio sour
 
 The build does not force every phone to use one GPU backend. Rustudio uses its Android graphics preference and crash-recovery state:
 
-- Vulkan is the normal automatic starting backend.
-- If a graphics startup or resumed surface is interrupted before the first rendered frame, the next launch switches to the alternate backend.
+- Android Automatic starts with OpenGL ES to avoid viewport corruption observed with Vulkan on some mobile GPU drivers.
+- Vulkan remains available as an explicit graphics preference and is the crash-recovery fallback if an OpenGL ES startup or resumed surface is interrupted before the first rendered frame.
 - Once the fallback reaches its first frame, Rustudio keeps using it. If it later fails too, the preferred backend is retried.
 - Rustudio's upstream Android GPU checks bypass known legacy Adreno 3xx–5xx and Mali r20p0-or-earlier Vulkan drivers in favor of GLES, while excluding Mesa/Turnip/Freedreno drivers from that blocklist.
 - The workflow marks GLES 3 as optional in the Android manifest so a device that can use Vulkan is not rejected by package filtering solely because it does not advertise GLES 3.
 
-This keeps the fallback behavior already implemented in the supplied upstream source instead of forcing GLES globally.
+Only Android Automatic is changed to GLES-first; explicit Vulkan selection remains available. The fallback state is still tracked per ABI and app version.
 
 ## Build variants
 

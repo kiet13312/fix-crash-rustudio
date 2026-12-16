@@ -54,8 +54,8 @@ jobs:
                       f"{filename}: expected upstream integer-width fix was not found; review before building"
                   )
 
-          # Keep Vulkan as the default. native_loop.rs records an interrupted
-          # graphics startup and selects GLES on the next launch when needed.
+          # Keep the Android Vulkan-capable instance setup. The graphics-mode patch
+          # below selects GLES for Automatic and preserves Vulkan crash recovery.
           offscreen = Path("crates/rustudio-player/src/offscreen.rs").read_text(encoding="utf-8")
           if "setup.instance_descriptor.backends = egui_wgpu::wgpu::Backends::VULKAN;" not in offscreen:
               raise SystemExit("Android Vulkan-first initialization changed upstream; review GPU recovery before building")
@@ -71,7 +71,7 @@ jobs:
           else:
               raise SystemExit("AndroidManifest.xml: GLES 3 feature declaration changed; refusing an unsafe edit")
           manifest_path.write_text(manifest, encoding="utf-8")
-          print("Kept Vulkan-first startup, verified ARM integer fixes, and made GLES an optional compatibility fallback.")
+          print("Kept adaptive Android backend setup, verified ARM integer fixes, and made GLES an optional compatibility fallback.")
           PY
       - name: Fix mlua integer width for 32-bit ARM
         working-directory: upstream
@@ -91,7 +91,7 @@ jobs:
           print("Fixed mlua::Value::Integer cast to use target-specific mlua::Integer.")
           PY
 
-      - name: Verify NativeActivity startup and crash-aware GPU fallback
+      - name: Apply GLES-first Android graphics and verify crash-aware fallback
         working-directory: upstream
         shell: bash
         run: |

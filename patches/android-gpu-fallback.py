@@ -9,6 +9,30 @@ def require(path: str, snippets: tuple[str, ...]) -> str:
     return source
 
 
+# The upstream default uses Vulkan for Android Automatic. The reported device's
+# viewport is visibly corrupted while Vulkan continues rendering, so a crash-only
+# retry is not enough. Prefer GLES for Automatic and keep Vulkan as the retry.
+native_loop_path = Path("src/native_loop.rs")
+native_loop_source = native_loop_path.read_text(encoding="utf-8")
+old_mapping = """            crate::studio_settings::GRAPHICS_MODE_OPENGL => Self::OpenGl,
+            crate::studio_settings::GRAPHICS_MODE_VULKAN => Self::Vulkan,
+            _ => Self::Automatic,"""
+new_mapping = """            crate::studio_settings::GRAPHICS_MODE_OPENGL => Self::OpenGl,
+            // Use GLES for Android Automatic: some mobile Vulkan drivers can
+            // render the viewport incorrectly without crashing the process.
+            crate::studio_settings::GRAPHICS_MODE_AUTOMATIC => Self::OpenGl,
+            crate::studio_settings::GRAPHICS_MODE_VULKAN => Self::Vulkan,
+            _ => Self::Automatic,"""
+if native_loop_source.count(old_mapping) != 1:
+    raise SystemExit("native_loop.rs: expected one Android graphics-mode mapping; refusing an unsafe edit")
+native_loop_source = native_loop_source.replace(old_mapping, new_mapping, 1)
+old_test = "assert_eq!(AndroidGraphicsPref::from_graphics_mode(GRAPHICS_MODE_AUTOMATIC), AndroidGraphicsPref::Automatic);"
+new_test = "assert_eq!(AndroidGraphicsPref::from_graphics_mode(GRAPHICS_MODE_AUTOMATIC), AndroidGraphicsPref::OpenGl);"
+if native_loop_source.count(old_test) != 1:
+    raise SystemExit("native_loop.rs: expected one Automatic graphics-mode test; refusing an unsafe edit")
+native_loop_source = native_loop_source.replace(old_test, new_test, 1)
+native_loop_path.write_text(native_loop_source, encoding="utf-8")
+
 # Android defaults to Vulkan, while egui-wgpu retains its normal GL fallback
 # when Vulkan cannot initialize. Do not force a single backend in this wrapper.
 offscreen = require(
@@ -37,6 +61,7 @@ native_loop = require(
         "setup.instance_descriptor.backends = if startup.gles { Backends::GL } else { Backends::VULKAN };",
         "startup.resuming();",
         "startup.first_redraw();",
+        "crate::studio_settings::GRAPHICS_MODE_AUTOMATIC => Self::OpenGl,",
         "fn android_recovers_from_interrupted_graphics_startup()",
         "fn android_opengl_pref_falls_back_to_vulkan_and_recovers()",
         "let fallback_gl = launch(AndroidGraphicsPref::Vulkan);",
@@ -65,4 +90,4 @@ manifest = require(
     ('<uses-feature android:glEsVersion="0x00030000" android:required="false" />',),
 )
 
-print("Verified: adaptive Vulkan/GLES retry, driver blocklist, 32-bit cache safeguards, and optional GLES manifest feature.")
+print("Applied GLES-first Android Automatic mode; verified Vulkan retry, driver checks, 32-bit safeguards, and optional GLES manifest feature.")
