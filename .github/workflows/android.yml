@@ -54,6 +54,11 @@ jobs:
           old = "self.terrain_present = rustudio_core::terrain::materials_present(&voxels);"
           new = """let present = rustudio_core::terrain::materials_present(&voxels);
                   self.terrain_present = std::array::from_fn(|i| present.get(i).copied().unwrap_or(false));"""
+          old_access = "if self.terrain_present[m as usize] && tex.pack != 0 {"
+          new_access = "if self.terrain_present.get(m as usize).copied().unwrap_or(false) && tex.pack != 0 {"
+          if s.count(old_access) != 1:
+              raise SystemExit("game_view.rs: expected terrain texture access not found; refusing unsafe patch")
+          s = s.replace(old_access, new_access)
           if s.count(old) != 1:
               raise SystemExit("game_view.rs: expected one terrain materials assignment; refusing unsafe patch")
           p.write_text(s.replace(old, new), encoding="utf-8")
