@@ -15,7 +15,7 @@ new = '''            // Match the 0.11.1 Android touch hit-test: egui may report
             // prevents PlayerModule from tracking the finger, breaking the
             // movement thumbstick, camera drag and jump button together.
             // Keep the newer dock-separator guard and modal/viewport bounds.
-            let android_native_touch = cfg!(target_os = "android") && self.native_touch_mode();
+            let android_native_touch = cfg!(target_os = "android");
             let is_game_layer = |pos: Pos2| -> bool {
                 if dock_separator_claims_point(ctx, pos) || modal_open || !rect.contains(pos) {
                     return false;
