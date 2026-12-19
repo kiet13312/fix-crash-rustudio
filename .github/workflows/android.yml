@@ -98,6 +98,11 @@ jobs:
           python3 ../patches/android-startup.py
           python3 ../patches/android-gpu-fallback.py
 
+      - name: Fix Android Play touch routing
+        working-directory: upstream
+        shell: bash
+        run: python3 ../patches/android-play-touch.py
+
       - name: Lock Android activity to landscape
         working-directory: upstream
         run: python3 ../patches/landscape.py
