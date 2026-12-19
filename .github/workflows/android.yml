@@ -40,10 +40,10 @@ jobs:
           V112=bf65533fee50b2aa4f6a172b92237b16b1100588
           git fetch --no-tags origin "$V112"
           git merge --ff-only FETCH_HEAD
-          # Restore the 0.11.1 touch routing and camera/input pipeline.
-          # These files are deliberately kept at 0.11.1 so Android Play
+          # Restore the complete, version-consistent 0.11.1 Player crate and camera/input pipeline.
+          # The entire Player crate is deliberately kept at 0.11.1 so Android Play
           # movement, camera look, and jump keep the known-working behavior.
-          git checkout "$BASE" -- crates/rustudio-player/src/game_view.rs crates/rustudio-player/src/play.rs crates/rustudio-player/src/play_game.rs src/viewport.rs
+          git checkout "$BASE" -- crates/rustudio-player/src/ src/viewport.rs
           echo "Integrated 0.11.2+ features with the 0.11.1 touch/input pipeline."
 
       - name: Keep upstream Android GPU recovery and verify 32-bit fixes
