@@ -44,7 +44,21 @@ jobs:
           # The entire Player crate is deliberately kept at 0.11.1 so Android Play
           # movement, camera look, and jump keep the known-working behavior.
           git checkout "$BASE" -- crates/rustudio-player/src/ src/viewport.rs
-          echo "Integrated 0.11.2+ features with the 0.11.1 touch/input pipeline."
+          # Core 0.11.2 adds eight terrain slots (31 total), while the restored
+          # 0.11.1 Player stores exactly 23. Keep the old Player's supported slots
+          # and safely ignore newer slots instead of assigning incompatible arrays.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("crates/rustudio-player/src/game_view.rs")
+          s = p.read_text(encoding="utf-8")
+          old = "self.terrain_present = rustudio_core::terrain::materials_present(&voxels);"
+          new = """let present = rustudio_core::terrain::materials_present(&voxels);
+                  self.terrain_present = std::array::from_fn(|i| present.get(i).copied().unwrap_or(false));"""
+          if s.count(old) != 1:
+              raise SystemExit("game_view.rs: expected one terrain materials assignment; refusing unsafe patch")
+          p.write_text(s.replace(old, new), encoding="utf-8")
+          PY
+          echo "Integrated 0.11.2+ features with the 0.11.1 touch/input pipeline and adapted terrain slots."
 
       - name: Keep upstream Android GPU recovery and verify 32-bit fixes
         working-directory: upstream
