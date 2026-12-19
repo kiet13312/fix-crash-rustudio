@@ -26,45 +26,11 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: rustudio-org/rustudio
-          ref: 4bdf6d21be877aee411adc5fcb5c9e8f5bab42a5
+          ref: bf65533fee50b2aa4f6a172b92237b16b1100588
           path: upstream
           fetch-depth: 0
 
-      # Keep the 0.11.1 Play/input implementation, while bringing in the
-      # non-input features from 0.11.2 plus its Android 0.11.2 startup and graphics fixes.
-      - name: Base on 0.11.1 and selectively integrate 0.11.2 features
-        working-directory: upstream
-        shell: bash
-        run: |
-          BASE=4bdf6d21be877aee411adc5fcb5c9e8f5bab42a5
-          V112=bf65533fee50b2aa4f6a172b92237b16b1100588
-          git fetch --no-tags origin "$V112"
-          git merge --ff-only FETCH_HEAD
-          # Restore the complete, version-consistent 0.11.1 Player crate and camera/input pipeline.
-          # The entire Player crate is deliberately kept at 0.11.1 so Android Play
-          # movement, camera look, and jump keep the known-working behavior.
-          git checkout "$BASE" -- crates/rustudio-player/src/ src/viewport.rs
-          # Core 0.11.2 adds eight terrain slots (31 total), while the restored
-          # 0.11.1 Player stores exactly 23. Keep the old Player's supported slots
-          # and safely ignore newer slots instead of assigning incompatible arrays.
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("crates/rustudio-player/src/game_view.rs")
-          s = p.read_text(encoding="utf-8")
-          old = "self.terrain_present = rustudio_core::terrain::materials_present(&voxels);"
-          new = """let present = rustudio_core::terrain::materials_present(&voxels);
-                  self.terrain_present = std::array::from_fn(|i| present.get(i).copied().unwrap_or(false));"""
-          old_access = "if self.terrain_present[m as usize] && tex.pack != 0 {"
-          new_access = "if self.terrain_present.get(m as usize).copied().unwrap_or(false) && tex.pack != 0 {"
-          if s.count(old_access) != 1:
-              raise SystemExit("game_view.rs: expected terrain texture access not found; refusing unsafe patch")
-          s = s.replace(old_access, new_access)
-          if s.count(old) != 1:
-              raise SystemExit("game_view.rs: expected one terrain materials assignment; refusing unsafe patch")
-          p.write_text(s.replace(old, new), encoding="utf-8")
-          PY
-          echo "Integrated 0.11.2+ features with the 0.11.1 touch/input pipeline and adapted terrain slots."
-
+      # Use one internally consistent upstream version; Android touch is patched below.
       - name: Keep upstream Android GPU recovery and verify 32-bit fixes
         working-directory: upstream
         shell: bash
@@ -109,15 +75,16 @@ jobs:
           manifest_path.write_text(manifest, encoding="utf-8")
           print("Kept adaptive Android backend setup, verified ARM integer fixes, and made GLES an optional compatibility fallback.")
           PY
-      - name: Verify upstream Android startup and graphics recovery
+      - name: Verify upstream Android startup and patch native Play touch routing
         working-directory: upstream
         shell: bash
         run: |
           python3 ../patches/android-startup.py
+          python3 ../patches/android-play-touch.py
           grep -Fq 'setup.instance_descriptor.backends = egui_wgpu::wgpu::Backends::VULKAN;' crates/rustudio-player/src/offscreen.rs
           grep -Fq 'android_vulkan_blocklist_reason' crates/rustudio-render/src/gpu_caps.rs
-          echo "Using official 0.11.2 Android Vulkan/GLES recovery; no later renderer overrides."
-
+          echo "Using coherent 0.11.2 source with Android native-touch layer compatibility."
+          
       - name: Lock Android activity to landscape
         working-directory: upstream
         run: python3 ../patches/landscape.py
