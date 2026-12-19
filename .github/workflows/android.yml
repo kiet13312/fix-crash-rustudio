@@ -26,8 +26,29 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: rustudio-org/rustudio
-          ref: 1326e44fde39cf1831b1efedb4c7c0f27acf7b9a
+          ref: 4bdf6d21be877aee411adc5fcb5c9e8f5bab42a5
           path: upstream
+          fetch-depth: 0
+
+      # Keep the 0.11.1 Play/input implementation, while bringing in the
+      # non-input features and fixes from the official 0.11.2 release.
+      - name: Base on 0.11.1 and selectively integrate 0.11.2
+        working-directory: upstream
+        shell: bash
+        run: |
+          BASE=4bdf6d21be877aee411adc5fcb5c9e8f5bab42a5
+          V112=bf65533fee50b2aa4f6a172b92237b16b1100588
+          git fetch --no-tags origin "$V112"
+          git merge --ff-only FETCH_HEAD
+          # Restore the 0.11.1 touch routing and camera/input pipeline.
+          # These files are deliberately kept at 0.11.1 so Android Play
+          # movement, camera look, and jump keep the known-working behavior.
+          git checkout "$BASE" -- \\
+            crates/rustudio-player/src/game_view.rs \\
+            crates/rustudio-player/src/play.rs \\
+            crates/rustudio-player/src/play_game.rs \\
+            src/viewport.rs
+          echo "Integrated 0.11.2 features with the 0.11.1 touch/input pipeline."
 
       - name: Keep upstream Android GPU recovery and verify 32-bit fixes
         working-directory: upstream
@@ -97,11 +118,6 @@ jobs:
         run: |
           python3 ../patches/android-startup.py
           python3 ../patches/android-gpu-fallback.py
-
-      - name: Fix Android Play touch routing
-        working-directory: upstream
-        shell: bash
-        run: python3 ../patches/android-play-touch.py
 
       - name: Lock Android activity to landscape
         working-directory: upstream
