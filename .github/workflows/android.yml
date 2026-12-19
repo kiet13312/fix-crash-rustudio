@@ -31,13 +31,13 @@ jobs:
           fetch-depth: 0
 
       # Keep the 0.11.1 Play/input implementation, while bringing in the
-      # non-input features from 0.11.2 plus its follow-up Android compatibility fixes.
+      # non-input features from 0.11.2 plus its Android 0.11.2 startup and graphics fixes.
       - name: Base on 0.11.1 and selectively integrate 0.11.2 features
         working-directory: upstream
         shell: bash
         run: |
           BASE=4bdf6d21be877aee411adc5fcb5c9e8f5bab42a5
-          V112=1326e44fde39cf1831b1efedb4c7c0f27acf7b9a
+          V112=bf65533fee50b2aa4f6a172b92237b16b1100588
           git fetch --no-tags origin "$V112"
           git merge --ff-only FETCH_HEAD
           # Restore the 0.11.1 touch routing and camera/input pipeline.
@@ -90,30 +90,14 @@ jobs:
           manifest_path.write_text(manifest, encoding="utf-8")
           print("Kept adaptive Android backend setup, verified ARM integer fixes, and made GLES an optional compatibility fallback.")
           PY
-      - name: Fix mlua integer width for 32-bit ARM
-        working-directory: upstream
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-
-          path = Path("crates/rustudio-engine/src/domains/services.rs")
-          source = path.read_text(encoding="utf-8")
-          old = "let id_v = Value::Integer(id as i64);"
-          new = "let id_v = Value::Integer(id as mlua::Integer);"
-          count = source.count(old)
-          if count != 1:
-              raise SystemExit(f"services.rs: expected exactly one 32-bit integer-width mismatch, found {count}")
-          path.write_text(source.replace(old, new, 1), encoding="utf-8")
-          print("Fixed mlua::Value::Integer cast to use target-specific mlua::Integer.")
-          PY
-
-      - name: Apply GLES-first Android graphics and verify crash-aware fallback
+      - name: Verify upstream Android startup and graphics recovery
         working-directory: upstream
         shell: bash
         run: |
           python3 ../patches/android-startup.py
-          python3 ../patches/android-gpu-fallback.py
+          grep -Fq 'setup.instance_descriptor.backends = egui_wgpu::wgpu::Backends::VULKAN;' crates/rustudio-player/src/offscreen.rs
+          grep -Fq 'android_vulkan_blocklist_reason' crates/rustudio-render/src/gpu_caps.rs
+          echo "Using official 0.11.2 Android Vulkan/GLES recovery; no later renderer overrides."
 
       - name: Lock Android activity to landscape
         working-directory: upstream
