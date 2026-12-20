@@ -81,6 +81,7 @@ jobs:
         run: |
           python3 ../patches/android-startup.py
           python3 ../patches/android-play-touch.py
+          python3 ../patches/avatar-skin-fallback.py
           grep -Fq 'setup.instance_descriptor.backends = egui_wgpu::wgpu::Backends::VULKAN;' crates/rustudio-player/src/offscreen.rs
           grep -Fq 'android_vulkan_blocklist_reason' crates/rustudio-render/src/gpu_caps.rs
           echo "Using coherent 0.11.2 source with Android native-touch layer compatibility."
