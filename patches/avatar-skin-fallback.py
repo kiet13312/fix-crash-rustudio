@@ -22,7 +22,7 @@ new_fallback = """                // Use Studio's measured offline Play colours 
                 // signed-in avatar could not be loaded. The old R15-only
                 // all-grey fallback made the existing character look as if
                 // its skin had been replaced; keep the same rig and parts.
-                rig::BodyColors::default(),"""
+                rig::BodyColors::default()"""
 
 if play_source.count(old_fallback) != 1:
     raise SystemExit(
