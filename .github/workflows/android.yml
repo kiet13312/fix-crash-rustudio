@@ -26,7 +26,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: rustudio-org/rustudio
-          ref: bf65533fee50b2aa4f6a172b92237b16b1100588
+          ref: db1f50fe04122b291e009fc3f898bcf535b52cac
           path: upstream
           fetch-depth: 0
 
@@ -37,6 +37,11 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import tomllib
+
+          version = tomllib.loads(Path("Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
+          if version != "0.11.4":
+              raise SystemExit(f"Expected Rustudio 0.11.4, got {version}")
 
           # The supplied ZIP is pinned to an upstream commit that already
           # contains the ARM32/ARM64 integer-width conversions. Do not reapply
@@ -84,7 +89,7 @@ jobs:
           python3 ../patches/avatar-skin-fallback.py
           grep -Fq 'setup.instance_descriptor.backends = egui_wgpu::wgpu::Backends::VULKAN;' crates/rustudio-player/src/offscreen.rs
           grep -Fq 'android_vulkan_blocklist_reason' crates/rustudio-render/src/gpu_caps.rs
-          echo "Using coherent 0.11.2 source with Android native-touch layer compatibility."
+          echo "Using exact Rustudio 0.11.4 source with Android native-touch layer compatibility."
           
       - name: Lock Android activity to landscape
         working-directory: upstream
