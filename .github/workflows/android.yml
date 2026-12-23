@@ -102,6 +102,12 @@ jobs:
           RUSTUDIO_LOCALE: vi
         run: python3 ../patches/localize.py
 
+      - name: Add compact AI Script shortcuts (Astra and Claude Fable)
+        working-directory: upstream
+        env:
+          RUSTUDIO_LOCALE: ${{ matrix.locale }}
+        run: python3 ../patches/script-ai-assistant.py
+
       - name: Verify built-in 32-bit low-RAM safeguards
         if: matrix.abi == 'armeabi-v7a'
         working-directory: upstream
