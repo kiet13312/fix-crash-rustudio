@@ -102,7 +102,7 @@ jobs:
           RUSTUDIO_LOCALE: vi
         run: python3 ../patches/localize.py
 
-      - name: Add compact AI Script shortcuts (Astra and Claude Fable)
+      - name: Improve built-in Assistant Vietnamese and Luau reasoning
         working-directory: upstream
         env:
           RUSTUDIO_LOCALE: ${{ matrix.locale }}
