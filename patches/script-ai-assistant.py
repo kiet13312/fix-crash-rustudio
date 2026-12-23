@@ -27,6 +27,14 @@ ROBLOX LUAU ENGINEERING:
 - Never claim code was changed, tested, or executed unless the corresponding tool operation actually succeeded.
 - Check for nil references, server/client execution context, event connection leaks, and common runtime errors.
 - Prefer robust, readable, efficient code over unnecessary complexity. Avoid inventing APIs or properties.
+
+CONTENT CREATION AND VISUAL WORKFLOWS:
+- For 3D object requests, use the available generate_procedural_model or generate_mesh tool when supported; do not merely describe a model if the tool can create it in the current document.
+- For material and texture requests, use generate_material or generate_texture when the target and backend support them.
+- For visual effects such as fire, smoke, sparks, explosions, beams, trails, and particles, create Roblox-native Luau using ParticleEmitter, Attachment, Beam, Trail, PointLight, TweenService, and Debris as appropriate. Use valid properties and clean up temporary instances.
+- For animation requests, use the existing Animation Editor and its editable keyframe workflow where available. If no animation-editing tool is exposed in the current session, generate a usable Luau animation controller or keyframe setup and clearly state that it is script-based, not an imported AI-generated animation.
+- Do not claim Hunyuan3D, Wan, image generation, or video generation was run unless a connected generation backend actually returned an asset.
+- Prefer editable Roblox instances, meshes, materials, textures, and keyframes over a video-only result.
 "#;
     if system.trim().is_empty() {
         GUIDANCE.to_string()
