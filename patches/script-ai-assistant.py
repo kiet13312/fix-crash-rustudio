@@ -74,26 +74,29 @@ source = source.replace(field, 'conversation: ConversationPayload {\n           
 path.write_text(source, encoding="utf-8")
 print("Added Vietnamese-first language and stronger Luau engineering guidance to both native and web Assistant requests.")
 
-# Register GPT-6.3 Astra as a real selectable OpenAI API provider.
-# The user must enter their own OpenAI API key in Rustudio; never bundle credentials.
+# Register the OpenRouter Free Models Router as a selectable OpenAI-compatible provider.
+# The user supplies a free OpenRouter API key; this preset uses only openrouter/free
+# and never configures a paid fallback model.
 byok_path = Path("src/assistant/byok.rs")
 byok = byok_path.read_text(encoding="utf-8")
 empty_custom = "            custom_providers: Vec::new(),"
-astra_custom = """            custom_providers: vec![CustomOpenAiProvider {
-                id: "openai-gpt-6-3-astra".into(),
-                name: "GPT-6.3 Astra (OpenAI API)".into(),
-                base_url: "https://api.openai.com/v1".into(),
+free_custom = """            custom_providers: vec![CustomOpenAiProvider {
+                id: "openrouter-free".into(),
+                name: "OpenRouter Free (0 cost)".into(),
+                base_url: "https://openrouter.ai/api/v1".into(),
                 api_key: String::new(),
-                model: "gpt-6.3-astra".into(),
+                model: "openrouter/free".into(),
                 api_mode: OpenAiApiMode::ChatCompletions,
             }],"""
 if byok.count(empty_custom) == 1:
-    byok = byok.replace(empty_custom, astra_custom, 1)
-elif byok.count(astra_custom) == 1:
+    byok = byok.replace(empty_custom, free_custom, 1)
+elif byok.count(free_custom) == 1:
     pass
 else:
     raise SystemExit("byok.rs: expected the default custom_providers field; refusing an unsafe edit")
-if "openai-gpt-6-3-astra" not in byok or "gpt-6.3-astra" not in byok:
-    raise SystemExit("byok.rs: Astra provider preset verification failed")
+if "openrouter-free" not in byok or "openrouter/free" not in byok:
+    raise SystemExit("byok.rs: OpenRouter Free preset verification failed")
+if "gpt-6.3-astra" in byok or "openai-gpt-6-3-astra" in byok:
+    raise SystemExit("byok.rs: paid Astra preset must not remain")
 byok_path.write_text(byok, encoding="utf-8")
-print("Added a selectable GPT-6.3 Astra OpenAI API provider preset. API credentials remain user-supplied and are never bundled.")
+print("Added OpenRouter Free Router (openrouter/free); no paid model or paid fallback is configured.")
