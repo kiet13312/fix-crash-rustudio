@@ -74,26 +74,26 @@ source = source.replace(field, 'conversation: ConversationPayload {\n           
 path.write_text(source, encoding="utf-8")
 print("Added Vietnamese-first language and stronger Luau engineering guidance to both native and web Assistant requests.")
 
-# Register a real, selectable local Qwen provider through Ollama's OpenAI-compatible API.
-# The model weights are deliberately downloaded by Ollama, not packed into every APK.
+# Register GPT-6.3 Astra as a real selectable OpenAI API provider.
+# The user must enter their own OpenAI API key in Rustudio; never bundle credentials.
 byok_path = Path("src/assistant/byok.rs")
 byok = byok_path.read_text(encoding="utf-8")
 empty_custom = "            custom_providers: Vec::new(),"
-qwen_custom = """            custom_providers: vec![CustomOpenAiProvider {
-                id: "qwen-local".into(),
-                name: "Qwen2.5-Coder 1.5B (Ollama local)".into(),
-                base_url: "http://127.0.0.1:11434/v1".into(),
+astra_custom = """            custom_providers: vec![CustomOpenAiProvider {
+                id: "openai-gpt-6-3-astra".into(),
+                name: "GPT-6.3 Astra (OpenAI API)".into(),
+                base_url: "https://api.openai.com/v1".into(),
                 api_key: String::new(),
-                model: "qwen2.5-coder:1.5b".into(),
+                model: "gpt-6.3-astra".into(),
                 api_mode: OpenAiApiMode::ChatCompletions,
             }],"""
 if byok.count(empty_custom) == 1:
-    byok = byok.replace(empty_custom, qwen_custom, 1)
-elif byok.count(qwen_custom) == 1:
+    byok = byok.replace(empty_custom, astra_custom, 1)
+elif byok.count(astra_custom) == 1:
     pass
 else:
-    raise SystemExit("byok.rs: expected one default custom_providers field; refusing an unsafe edit")
-if "qwen-local" not in byok or "qwen2.5-coder:1.5b" not in byok:
-    raise SystemExit("byok.rs: Qwen local provider preset verification failed")
+    raise SystemExit("byok.rs: expected the default custom_providers field; refusing an unsafe edit")
+if "openai-gpt-6-3-astra" not in byok or "gpt-6.3-astra" not in byok:
+    raise SystemExit("byok.rs: Astra provider preset verification failed")
 byok_path.write_text(byok, encoding="utf-8")
-print("Added a selectable Qwen2.5-Coder Ollama provider preset; model weights remain external and are not bundled in the APK.")
+print("Added a selectable GPT-6.3 Astra OpenAI API provider preset. API credentials remain user-supplied and are never bundled.")
