@@ -153,8 +153,8 @@ print("Added OmniRoute preset to fresh configs and migrated saved configs withou
 # Make the script-edit tool itself encourage one-line/surgical changes.
 tools_path = Path("src/assistant/tools.rs")
 tools_source = tools_path.read_text(encoding="utf-8")
-old_description = 'description: "Edit a script\\'s source code via ordered exact string replacements (or create a new Script/LocalScript/ModuleScript if it does not exist yet when className is provided). Always prefer multi_edit over execute_luau for editing scripts.".into(),'
-new_description = 'description: "Edit a script\\'s source code via ordered exact string replacements (or create a new Script/LocalScript/ModuleScript if it does not exist yet when className is provided). Always prefer multi_edit over execute_luau for editing scripts. For simple requests, read the existing script first and change only the required line/value; preserve unrelated code and do not create extra scripts unless requested.".into(),'
+old_description = """description: "Edit a script's source code via ordered exact string replacements (or create a new Script/LocalScript/ModuleScript if it does not exist yet when className is provided). Always prefer multi_edit over execute_luau for editing scripts.".into(),"""
+new_description = """description: "Edit a script's source code via ordered exact string replacements (or create a new Script/LocalScript/ModuleScript if it does not exist yet when className is provided). Always prefer multi_edit over execute_luau for editing scripts. For simple requests, read the existing script first and change only the required line/value; preserve unrelated code and do not create extra scripts unless requested.".into(),"""
 if tools_source.count(old_description) == 1:
     tools_source = tools_source.replace(old_description, new_description, 1)
 elif tools_source.count(new_description) != 1:
