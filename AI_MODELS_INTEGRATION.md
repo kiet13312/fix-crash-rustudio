@@ -1,29 +1,38 @@
 # Rustudio AI model integration
 
-## Integrated in the Android build
+## GPT-6.3 Astra provider preset
 
-- The built-in Roblox Assistant receives Vietnamese-first Luau instructions and guidance to use available generation tools instead of inventing unsupported capabilities.
-- A selectable custom provider preset is added for **Qwen2.5-Coder 1.5B through Ollama**:
-  - OpenAI-compatible base URL: `http://127.0.0.1:11434/v1`
-  - Model: `qwen2.5-coder:1.5b`
-  - API key: empty for a local Ollama server.
-- The preset is a connection profile only. The model weights are not embedded in the APK; Ollama downloads and runs them separately.
+The Android build adds a selectable **GPT-6.3 Astra (OpenAI API)** custom provider in the Rustudio Assistant settings:
 
-## Enable Qwen on a computer
+- Provider name: `GPT-6.3 Astra (OpenAI API)`
+- API base URL: `https://api.openai.com/v1`
+- Model ID: `gpt-6.3-astra`
+- API mode: OpenAI Chat Completions
+- API key: intentionally blank; the user must enter their own key in Rustudio.
 
-1. Install Ollama on a supported computer.
-2. Run `ollama pull qwen2.5-coder:1.5b`.
-3. Start Ollama and select **Qwen2.5-Coder 1.5B (Ollama local)** in Rustudio's Assistant provider settings.
-4. If Rustudio runs on Android while Ollama runs on a computer, replace `127.0.0.1` in the custom provider's base URL with the computer's LAN IP and allow port `11434` through the computer firewall. Do not expose this unauthenticated endpoint to the public internet.
+This is a real connection profile for the official OpenAI API model, not bundled Astra weights and not a free/offline copy of the ChatGPT model. The user must have API access and billing enabled. API usage is billed separately from a ChatGPT subscription. Never hard-code an API key in the APK or repository.
 
-The user's Windows computer with 2 GB RAM is below a sensible practical target for this model. The ZTE Blade A35 should not be expected to run Ollama locally. A separate, more capable computer on the same network is required for this preset.
+Official model documentation: https://developers.openai.com/api/docs/models/gpt-6.3-astra
+
+## Enable Astra on Android
+
+1. Open Rustudio and open Assistant provider settings.
+2. Select **GPT-6.3 Astra (OpenAI API)**.
+3. Enter an OpenAI API key created for a project with API billing enabled.
+4. Save the provider and send a small test prompt before using it for larger tasks.
+
+The model runs remotely through OpenAI; it does not run locally on the Android phone. No Ollama installation or computer is required. An internet connection is required. API usage can incur charges.
+
+## What the provider does and does not do
+
+- The custom provider connects Assistant text/code requests to the specified Astra model.
+- The provider preset alone does not add Astra model weights to Rustudio.
+- The provider preset does not guarantee that Rustudio exposes every OpenAI API tool, image generation, or video generation feature. Those require explicit client-side tool and media integration.
+- The built-in Roblox Assistant still has its own provider and session requirements.
+- The Vietnamese-first Luau prompt augmentation remains in place for the built-in Roblox Assistant. Verify whether custom-provider requests also receive the same prompt before claiming equivalent behavior.
 
 ## 3D, materials, textures, effects and animation
 
-Rustudio 0.11.4 already contains native procedural model, mesh, material and texture generation tool paths, plus an Animation Editor. The built-in Roblox Assistant can use Roblox's own generation backend for supported generation tools. These are distinct from Qwen and may require a signed-in Roblox session and network access.
+Rustudio 0.11.4 contains native procedural model, mesh, material and texture generation paths plus an Animation Editor. The existing Assistant can use Roblox's own generation backend for supported tools when those tools are exposed and the required Roblox session/network access is available.
 
-## Not bundled or falsely advertised
-
-Hunyuan3D 2.1 and Wan 2.1 are **not** embedded in the APK and are **not yet connected as working Rustudio providers**. They require a separate GPU inference runtime (commonly ComfyUI or their own runtime), substantial disk space and GPU memory. Wan generates video; converting arbitrary generated video into editable Roblox keyframe animation is a separate task. This repository must not label either model as integrated until a real runtime connector, import path and end-to-end tests exist.
-
-No model weights are downloaded during APK build. This keeps all four Android APK variants from becoming multi-gigabyte downloads and avoids pretending that GPU-heavy models can run on low-memory phones.
+Hunyuan3D 2.1 and Wan 2.1 are not embedded in the APK and are not connected as working Rustudio providers. They need separate GPU inference runtimes and import workflows. Do not label them integrated until the runtime, asset import path, and end-to-end tests exist.
