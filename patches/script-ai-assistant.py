@@ -74,29 +74,31 @@ source = source.replace(field, 'conversation: ConversationPayload {\n           
 path.write_text(source, encoding="utf-8")
 print("Added Vietnamese-first language and stronger Luau engineering guidance to both native and web Assistant requests.")
 
-# Register the OpenRouter Free Models Router as a selectable OpenAI-compatible provider.
-# The user supplies a free OpenRouter API key; this preset uses only openrouter/free
-# and never configures a paid fallback model.
+# Register OmniRoute as a local OpenAI-compatible gateway.
+# OmniRoute is a self-hosted gateway; it is not a hosted API endpoint.
+# The default loopback URL works only when OmniRoute is running on this same device.
+# For a gateway running on another machine, users must edit the base URL to that
+# machine's reachable LAN/server address. "auto" lets OmniRoute apply its routing combo.
 byok_path = Path("src/assistant/byok.rs")
 byok = byok_path.read_text(encoding="utf-8")
 empty_custom = "            custom_providers: Vec::new(),"
-free_custom = """            custom_providers: vec![CustomOpenAiProvider {
-                id: "openrouter-free".into(),
-                name: "OpenRouter Free (0 cost)".into(),
-                base_url: "https://openrouter.ai/api/v1".into(),
+omni_custom = """            custom_providers: vec![CustomOpenAiProvider {
+                id: "omniroute-local".into(),
+                name: "OmniRoute (Free model gateway)".into(),
+                base_url: "http://127.0.0.1:20128/v1".into(),
                 api_key: String::new(),
-                model: "openrouter/free".into(),
+                model: "auto".into(),
                 api_mode: OpenAiApiMode::ChatCompletions,
             }],"""
 if byok.count(empty_custom) == 1:
-    byok = byok.replace(empty_custom, free_custom, 1)
-elif byok.count(free_custom) == 1:
+    byok = byok.replace(empty_custom, omni_custom, 1)
+elif byok.count(omni_custom) == 1:
     pass
 else:
-    raise SystemExit("byok.rs: expected the default custom_providers field; refusing an unsafe edit")
-if "openrouter-free" not in byok or "openrouter/free" not in byok:
-    raise SystemExit("byok.rs: OpenRouter Free preset verification failed")
-if "gpt-6.3-astra" in byok or "openai-gpt-6-3-astra" in byok:
-    raise SystemExit("byok.rs: paid Astra preset must not remain")
+    raise SystemExit("byok.rs: expected default custom_providers field; refusing unsafe edit")
+if "omniroute-local" not in byok or "http://127.0.0.1:20128/v1" not in byok or 'model: "auto"' not in byok:
+    raise SystemExit("OmniRoute preset verification failed")
+if "openrouter-free" in byok or "openrouter/free" in byok or "gpt-6.3-astra" in byok:
+    raise SystemExit("Paid Astra/OpenRouter preset must not remain")
 byok_path.write_text(byok, encoding="utf-8")
-print("Added OpenRouter Free Router (openrouter/free); no paid model or paid fallback is configured.")
+print("Added OmniRoute local gateway preset using model=auto; removed OpenRouter/Astra preset.");
