@@ -25,8 +25,8 @@ jobs:
       - name: Check out official Rustudio source
         uses: actions/checkout@v5
         with:
-          repository: rustudio-org/rustudio
-          ref: db1f50fe04122b291e009fc3f898bcf535b52cac
+          repository: XclassicgRBLX1/rularped
+          ref: 9b296042983ff762b6b27acd2b46e3a29fb669ba
           path: upstream
           fetch-depth: 0
 
