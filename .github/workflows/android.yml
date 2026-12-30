@@ -149,33 +149,7 @@ jobs:
 
       - name: Add combined ARM32 + ARM64 packaging mode
         working-directory: upstream
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("tools/android/build-apk.sh")
-          s = p.read_text()
-          anchor = "\\n".join([
-              "        --universal)",
-              "            ABIS=(\\"arm64-v8a\\" \\"x86_64\\")",
-              "            OUT_SUFFIX=\\"universal\\"",
-              "            ;;",
-          ])
-          addition = "\\n".join([
-              "        --universal-arm)",
-              "            ABIS=(\\"arm64-v8a\\" \\"armeabi-v7a\\")",
-              "            OUT_SUFFIX=\\"universal-arm\\"",
-              "            ;;",
-              "        --universal)",
-              "            ABIS=(\\"arm64-v8a\\" \\"x86_64\\")",
-              "            OUT_SUFFIX=\\"universal\\"",
-              "            ;;",
-          ])
-          if s.count(anchor) != 1:
-              raise SystemExit("Could not find unique universal ABI option")
-          p.write_text(s.replace(anchor, addition, 1))
-          PY
-          chmod +x tools/android/build-apk.sh
+        run: python3 ../patches/add-universal-arm.py
 
       - name: Build APK with both ARM ABIs
         working-directory: upstream
