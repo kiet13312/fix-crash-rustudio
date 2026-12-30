@@ -35,10 +35,10 @@ start = byok.index("pub fn build_byok_system_prompt(plan_mode: bool) -> String {
 end = byok.index("\n}\n", start) + 2
 function = byok[start:end]
 if "augment_roblox_system_prompt(&prompt, plan_mode)" not in function:
-    if function.count("    format!(") != 1 or not function.endswith("    );\n}"):
+    if function.count("    format!(") != 1 or not function.endswith("    )\n}"):
         raise SystemExit("byok.rs: BYOK prompt body changed; refusing unsafe edit")
     function = function.replace("    format!(", "    let prompt = format!(", 1)
-    function = function[:-len("    );\n}")] + "    );\n    augment_roblox_system_prompt(&prompt, plan_mode)\n}"
+    function = function[:-len("    )\n}")] + "    );\n    augment_roblox_system_prompt(&prompt, plan_mode)\n}"
     byok = byok[:start] + function + byok[end:]
 if "trái này dame là 1" not in byok or "augment_roblox_system_prompt(&prompt, plan_mode)" not in byok:
     raise SystemExit("byok.rs: Vietnamese prompt patch did not verify")
