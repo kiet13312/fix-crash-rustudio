@@ -1,0 +1,227 @@
+name: Rustudio 0.11.5 — 2 universal ARM APKs
+
+on:
+  push:
+    branches:
+      - build/universal-arm-0.11.5
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Build ${{ matrix.locale }} (ARM32 + ARM64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        locale: [vi, en]
+    env:
+      RUSTUDIO_LOCALE: ${{ matrix.locale }}
+      CARGO_BUILD_JOBS: 4
+      # Faster CI build; keeps optimization level 3 but skips costly LTO.
+      CARGO_PROFILE_RELEASE_ANDROID_LTO: "off"
+      CARGO_PROFILE_RELEASE_ANDROID_CODEGEN_UNITS: "8"
+    steps:
+      - name: Check out build scripts
+        uses: actions/checkout@v5
+
+      - name: Check out exact Rustudio 0.11.5 source
+        uses: actions/checkout@v5
+        with:
+          repository: rustudio-org/rustudio
+          ref: a00f0eb849499ad604bdab700d1cd259e004e2df
+          path: upstream
+          fetch-depth: 1
+
+      - name: Verify exact source version and existing AI guidance
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import tomllib
+          version = tomllib.loads(Path("Cargo.toml").read_text())["workspace"]["package"]["version"]
+          assert version == "0.11.5", f"Expected 0.11.5, got {version}"
+          byok = Path("src/assistant/byok.rs").read_text()
+          assert "RUSTUDIO_ASSISTANT_GUIDANCE" in byok
+          assert "trái này dame là 1" in byok
+          assert "OmniRoute" not in byok and "omniroute" not in byok.lower()
+          print("Rustudio 0.11.5 confirmed; Vietnamese AI guidance exists; OmniRoute is absent.")
+          PY
+
+      - name: Configure Android toolchain
+        uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platforms;android-35
+            build-tools;35.0.0
+            ndk;27.2.12479018
+
+      - name: Install Rust Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: upstream -> target
+          key: rustudio-0.11.5-${{ matrix.locale }}-universal-arm
+
+      - name: Keep Vulkan recovery and allow GLES-compatible devices
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("tools/android/AndroidManifest.xml")
+          s = p.read_text()
+          required = '<uses-feature android:glEsVersion="0x00030000" android:required="true" />'
+          optional = '<uses-feature android:glEsVersion="0x00030000" android:required="false" />'
+          if s.count(required) == 1:
+              s = s.replace(required, optional, 1)
+          elif s.count(optional) != 1:
+              raise SystemExit("Unexpected GLES feature declaration; refusing an unsafe manifest edit")
+          p.write_text(s)
+          offscreen = Path("crates/rustudio-player/src/offscreen.rs").read_text()
+          assert "Backends::VULKAN" in offscreen
+          caps = Path("crates/rustudio-render/src/gpu_caps.rs").read_text()
+          assert "android_vulkan_blocklist_reason" in caps
+          print("Vulkan recovery retained; GLES 3 is optional for wider Android compatibility.")
+          PY
+
+      - name: Verify Android startup and restore Play touch routing
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 ../patches/android-startup.py
+          python3 ../patches/android-play-touch.py
+
+      - name: Preserve the original avatar rig in Play
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("crates/rustudio-engine/src/avatar.rs")
+          s = p.read_text()
+          old = "pub fn dress(doc: &mut doc::Document, model: Ref, look: &AvatarLook) {\n    let no_face = put_on_body(doc, model, look);"
+          new = ("pub fn dress(doc: &mut doc::Document, model: Ref, look: &AvatarLook) {\n"
+                 "    // Keep the already-created rig and body meshes; apply clothing, face, and accessories only.\n"
+                 "    let no_face = false;")
+          if s.count(old) != 1:
+              raise SystemExit("avatar.rs changed; refusing to replace the existing character body")
+          s = s.replace(old, new, 1)
+          p.write_text(s)
+          assert "let no_face = put_on_body(doc, model, look);" not in s
+          print("Play appearance no longer replaces the character's whole body rig.")
+          PY
+
+      - name: Lock app orientation to landscape
+        working-directory: upstream
+        run: python3 ../patches/landscape.py
+
+      - name: Apply Vietnamese UI flavor
+        if: matrix.locale == 'vi'
+        working-directory: upstream
+        env:
+          RUSTUDIO_LOCALE: vi
+        run: python3 ../patches/localize.py
+
+      - name: Verify ARM32 memory and integer-width safeguards
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          checks = {
+            "crates/rustudio-render/src/gpu_caps.rs": [
+              "pointer_bits == 32 || sampled_textures <= 16",
+              "pointer_bits == 32 || low_memory || total.is_some_and",
+            ],
+            "crates/rustudio-engine/src/domains/data_store.rs": [
+              "Variant::Int64(i64::from(n))",
+            ],
+            "crates/rustudio-engine/src/remote_xfer.rs": [
+              "format_i64_bytes(i64::from(*i))",
+            ],
+          }
+          for file, snippets in checks.items():
+              source = Path(file).read_text()
+              for snippet in snippets:
+                  if snippet not in source:
+                      raise SystemExit(f"ARM32 compatibility check missing in {file}: {snippet}")
+          print("ARM32 memory/cache and integer-width safeguards verified.")
+          PY
+
+      - name: Add combined ARM32 + ARM64 packaging mode
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("tools/android/build-apk.sh")
+          s = p.read_text()
+          anchor = '''        --universal)
+              ABIS=("arm64-v8a" "x86_64")
+              OUT_SUFFIX="universal"
+              ;;'''
+          addition = '''        --universal-arm)
+              ABIS=("arm64-v8a" "armeabi-v7a")
+              OUT_SUFFIX="universal-arm"
+              ;;
+        --universal)
+              ABIS=("arm64-v8a" "x86_64")
+              OUT_SUFFIX="universal"
+              ;;'''
+          if s.count(anchor) != 1:
+              raise SystemExit("Could not find the unique universal ABI option in build-apk.sh")
+          s = s.replace(anchor, addition, 1)
+          s = s.replace("#   tools/android/build-apk.sh --universal     # arm64-v8a + x86_64 APK",
+                        "#   tools/android/build-apk.sh --universal-arm # arm64-v8a + armeabi-v7a APK\n#   tools/android/build-apk.sh --universal     # arm64-v8a + x86_64 APK", 1)
+          p.write_text(s)
+          PY
+          chmod +x tools/android/build-apk.sh
+
+      - name: Build one universal ARM APK
+        working-directory: upstream
+        shell: bash
+        run: |
+          tools/android/build-apk.sh --universal-arm
+
+      - name: Verify both ABIs, locale, signing, and landscape
+        working-directory: upstream
+        shell: bash
+        run: |
+          APK="target/android/rustudio-0.11.5-universal-arm.apk"
+          test -s "$APK"
+          unzip -Z1 "$APK" > apk-files.txt
+          grep -qx 'classes.dex' apk-files.txt
+          grep -qx 'lib/arm64-v8a/librustudio_android.so' apk-files.txt
+          grep -qx 'lib/armeabi-v7a/librustudio_android.so' apk-files.txt
+          grep -Fq 'android:screenOrientation="landscape"' tools/android/AndroidManifest.xml
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > badging.txt
+          if [[ "$RUSTUDIO_LOCALE" == "vi" ]]; then
+            grep -q "^package: name='io.github.rippelz.rustudio.vi'" badging.txt
+            for ABI in arm64-v8a armeabi-v7a; do
+              unzip -p "$APK" "lib/$ABI/librustudio_android.so" > native-library.so
+              for expected in "Khám phá" "Tùy chỉnh nút điều khiển di chuyển" "Lịch sử lệnh"; do
+                grep -aFq "$expected" native-library.so || { echo "Missing VI string: $expected ($ABI)"; exit 1; }
+              done
+            done
+          else
+            grep -q "^package: name='io.github.rippelz.rustudio'" badging.txt
+          fi
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+          echo "Verified: one APK contains ARM64 + ARM32 and the expected $RUSTUDIO_LOCALE app identity."
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: rustudio-${{ matrix.locale == 'vi' && 'vietnamese' || 'english' }}-universal-arm
+          path: upstream/target/android/rustudio-0.11.5-universal-arm.apk
+          if-no-files-found: error
+          retention-days: 14
