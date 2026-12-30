@@ -94,10 +94,19 @@ jobs:
         run: |
           python3 ../patches/android-startup.py
           python3 ../patches/android-play-touch.py
-          python3 ../patches/avatar-skin-fallback.py
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("crates/rustudio-engine/src/avatar.rs")
+          source = p.read_text(encoding="utf-8")
+          old = "    let no_face = put_on_body(doc, model, look);"
+          if source.count(old) != 1:
+              raise SystemExit("avatar.rs changed; refusing to replace the existing character body")
+          p.write_text(source.replace(old, "    let no_face = false;", 1), encoding="utf-8")
+          print("Preserved the existing character body and rig.")
+          PY
           grep -Fq 'setup.instance_descriptor.backends = egui_wgpu::wgpu::Backends::VULKAN;' crates/rustudio-player/src/offscreen.rs
           grep -Fq 'android_vulkan_blocklist_reason' crates/rustudio-render/src/gpu_caps.rs
-          echo "Using exact Rustudio 0.11.4 source with Android native-touch layer compatibility."
+          echo "Using exact Rustudio 0.11.5 source with Android native-touch compatibility."
           
       - name: Lock Android activity to landscape
         working-directory: upstream
@@ -144,18 +153,22 @@ jobs:
           from pathlib import Path
           p = Path("tools/android/build-apk.sh")
           s = p.read_text()
-          anchor = '''        --universal)
-              ABIS=("arm64-v8a" "x86_64")
-              OUT_SUFFIX="universal"
-              ;;'''
-          addition = '''        --universal-arm)
-              ABIS=("arm64-v8a" "armeabi-v7a")
-              OUT_SUFFIX="universal-arm"
-              ;;
-        --universal)
-              ABIS=("arm64-v8a" "x86_64")
-              OUT_SUFFIX="universal"
-              ;;'''
+          anchor = "\\n".join([
+              "        --universal)",
+              "            ABIS=(\\"arm64-v8a\\" \\"x86_64\\")",
+              "            OUT_SUFFIX=\\"universal\\"",
+              "            ;;",
+          ])
+          addition = "\\n".join([
+              "        --universal-arm)",
+              "            ABIS=(\\"arm64-v8a\\" \\"armeabi-v7a\\")",
+              "            OUT_SUFFIX=\\"universal-arm\\"",
+              "            ;;",
+              "        --universal)",
+              "            ABIS=(\\"arm64-v8a\\" \\"x86_64\\")",
+              "            OUT_SUFFIX=\\"universal\\"",
+              "            ;;",
+          ])
           if s.count(anchor) != 1:
               raise SystemExit("Could not find unique universal ABI option")
           p.write_text(s.replace(anchor, addition, 1))
