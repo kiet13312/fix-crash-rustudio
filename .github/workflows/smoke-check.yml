@@ -1,0 +1,10 @@
+name: Workflow smoke check
+on:
+  push:
+    branches: [main]
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Test GitHub Actions
+        run: echo "workflow parsed and job started"
