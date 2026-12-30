@@ -153,6 +153,8 @@ jobs:
 
       - name: Build APK with both ARM ABIs
         working-directory: upstream
+        env:
+          RUSTUDIO_LOCALE: ${{ matrix.locale }}
         shell: bash
         run: tools/android/build-apk.sh --universal-arm
 
