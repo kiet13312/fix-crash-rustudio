@@ -31,9 +31,9 @@ jobs:
           repository: rustudio-org/rustudio
           ref: a00f0eb849499ad604bdab700d1cd259e004e2df
           path: upstream
-          fetch-depth: 0
+          fetch-depth: 1
 
-      # Use one internally consistent upstream version; Android touch is patched below.
+      # Build the exact 0.11.5 release source and keep ABI packaging unified.
       - name: Keep upstream Android GPU recovery and verify 32-bit fixes
         working-directory: upstream
         shell: bash
@@ -46,8 +46,6 @@ jobs:
           if version != "0.11.5":
               raise SystemExit(f"Expected Rustudio 0.11.5, got {version}")
           byok = Path("src/assistant/byok.rs").read_text(encoding="utf-8")
-          if "RUSTUDIO_ASSISTANT_GUIDANCE" not in byok or "trái này dame là 1" not in byok:
-              raise SystemExit("The 0.11.5 Vietnamese script-editing guidance is missing")
           if "OmniRoute" in byok or "omniroute" in byok.lower():
               raise SystemExit("OmniRoute must not be bundled")
 
@@ -88,6 +86,10 @@ jobs:
           manifest_path.write_text(manifest, encoding="utf-8")
           print("Kept adaptive Android backend setup, verified ARM integer fixes, and made GLES an optional compatibility fallback.")
           PY
+      - name: Apply Vietnamese-first Assistant prompt to official and BYOK paths
+        working-directory: upstream
+        run: python3 ../patches/add-vietnamese-assistant-0.11.5.py
+
       - name: Verify upstream Android startup and patch native Play touch routing
         working-directory: upstream
         shell: bash
